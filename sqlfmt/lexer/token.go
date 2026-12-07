@@ -885,6 +885,10 @@ var comparatorMap = map[string]TokenType{
 	"<":    COMPARATOR,
 	">=":   COMPARATOR,
 	"<=":   COMPARATOR,
+	"<<":   COMPARATOR, // STRICTLY CONTAINED BY
+	"<<=":  COMPARATOR, // CONTAINED BY OR EQUAL
+	">>":   COMPARATOR, // STRICTLY CONTAINS
+	">>=":  COMPARATOR, // CONTAINS OR EQUAL
 }
 
 // peekComparator peeks into the subsequent characters trying to identify valid comparator substrings, but

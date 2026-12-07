@@ -2,6 +2,7 @@ package sqlfmt
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/noneymous/go-sqlfmt/sqlfmt/formatters"
@@ -2048,6 +2049,52 @@ func TestFormatArraySubscripts(t *testing.T) {
 			}
 			if !CompareSemantic(test.query, formatted) {
 				t.Errorf("Format() changed the array expression: %s", formatted)
+			}
+		})
+	}
+}
+
+// TestFormatNetworkFilters verifies PostgreSQL network comparisons and line comments in grouped filters.
+func TestFormatNetworkFilters(t *testing.T) {
+
+	// Cover the operators separately from the comment boundary and together in a nested query.
+	tests := []struct {
+		name  string
+		query string
+		want  string
+	}{
+		{"contained by", "SELECT * FROM example WHERE network::inet<<inet '192.0.2.0/24'", " << "},
+		{"contained by or equal", "SELECT * FROM example WHERE network::inet<<=inet '192.0.2.0/24'", " <<= "},
+		{"contains", "SELECT * FROM example WHERE network::inet>>inet '192.0.2.0/24'", " >> "},
+		{"contains or equal", "SELECT * FROM example WHERE network::inet>>=inet '192.0.2.0/24'", " >>= "},
+		{
+			name: "closing parenthesis after a line comment",
+			query: `SELECT * FROM example WHERE (enabled = true -- filter
+)`,
+			want: "-- filter\n)",
+		},
+		{
+			name: "network filter in a nested query",
+			query: `SELECT * FROM (
+  SELECT * FROM example
+  WHERE location ILIKE 'example' -- location filter
+    AND (
+      network::inet <<= inet '192.0.2.0/24' -- network filter
+    )
+) q WHERE enabled = true ORDER BY q.name DESC`,
+			want: " <<= ",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+
+			// Require successful formatting and verify whitespace that affects token boundaries.
+			formatted, errFormat := Format(test.query, formatters.DefaultOptions())
+			if errFormat != nil {
+				t.Fatalf("Format() returned an error: %v", errFormat)
+			}
+			if !strings.Contains(formatted, test.want) {
+				t.Errorf("Format() = %q, want it to contain %q", formatted, test.want)
 			}
 		})
 	}

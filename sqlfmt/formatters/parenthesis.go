@@ -51,11 +51,14 @@ func (formatter *Parenthesis) Format(buf *bytes.Buffer, parent []Formatter, pare
 		startSameLine = false
 	}
 
-	// Check if parenthesis group has nested element
+	// End the group on its own line if it has nested elements or ends with a line comment.
 	var endSameLine = true
-	for _, el := range elements {
-		switch el.(type) {
+	for i, el := range elements {
+		switch token := el.(type) {
 		case Token:
+			if i == len(elements)-2 && token.IsLineComment() {
+				endSameLine = false
+			}
 		case Formatter:
 			endSameLine = false
 		}
