@@ -2025,6 +2025,34 @@ func TestFormat_CursorQueries_PreservesSemantics(t *testing.T) {
 	}
 }
 
+// TestFormatArraySubscripts verifies that grouped expressions survive array subscripts.
+func TestFormatArraySubscripts(t *testing.T) {
+	tests := []struct {
+		name  string
+		query string
+	}{
+		{
+			name:  "function in subscript in case expression",
+			query: "SELECT CASE WHEN scan_status IS NULL THEN 'missing' ELSE coalesce(($1::text[])[array_position($2::text[], scan_status)], 'unclassified') END AS status_class FROM example",
+		},
+		{
+			name:  "grouped index followed by another subscript",
+			query: "SELECT values_array[(position + 1)][2], other_value FROM example",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			formatted, errFormat := Format(test.query, formatters.DefaultOptions())
+			if errFormat != nil {
+				t.Fatalf("Format() returned an error: %v", errFormat)
+			}
+			if !CompareSemantic(test.query, formatted) {
+				t.Errorf("Format() changed the array expression: %s", formatted)
+			}
+		})
+	}
+}
+
 func TestCompareSemantic(t *testing.T) {
 	tests := []struct {
 		name   string

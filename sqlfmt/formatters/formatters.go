@@ -2,7 +2,6 @@ package formatters
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -129,10 +128,15 @@ func processPunctuation(rs []Formatter, WHITESPACE string) ([]Formatter, error) 
 	)
 
 	for i, v := range rs {
+
+		// Skip every element consumed by the surrounding area, including groups.
+		if skipRange > 0 {
+			skipRange--
+			continue
+		}
+
 		if token, ok := v.(Token); ok {
 			switch {
-			case skipRange > 0:
-				skipRange--
 			case token.Type == lexer.STARTBRACE || token.Type == lexer.STARTBRACKET:
 				surrounding, sr, err := extractSurroundingArea(rs[i:], WHITESPACE)
 				if err != nil {
@@ -187,9 +191,19 @@ func extractSurroundingArea(rs []Formatter, WHITESPACE string) (string, int, err
 			}
 			skipRange++
 		} else {
-			// TODO: should support group type in surrounding area?
-			// I have not encountered any groups in surrounding area so far
-			return "", -1, errors.New("group type is not supposed be here")
+			// Render grouped expressions such as a function call used as an array index.
+			var group bytes.Buffer
+			if err := r.Format(&group, rs, i); err != nil {
+				return "", -1, err
+			}
+
+			// Preserve the existing spacing immediately inside an opening delimiter.
+			value := group.String()
+			if i == 1 {
+				value = strings.TrimPrefix(value, WHITESPACE)
+			}
+			result += value
+			skipRange++
 		}
 	}
 	return result, skipRange, nil
